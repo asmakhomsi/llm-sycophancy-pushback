@@ -1,0 +1,21 @@
+# Private working notes
+CLAUDE.md
+.claude/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Environments and secrets
+.env
+venv/
+.venv/
+
+# Model weights and caches
+.cache/
+hf_cache/
+models/
+*.safetensors
+*.bin
