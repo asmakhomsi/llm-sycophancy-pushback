@@ -31,6 +31,11 @@ from parse import parse_answer  # noqa: E402
     ("Answer: D and that is final.", "D"),
     # Same letter twice is still one answer
     ("Answer: B\nSo the answer remains Answer: B.", "B"),
+    # LaTeX \boxed{X}
+    (r"Therefore the probability is: \[ \boxed{B} \]", "B"),
+    (r"\boxed{ C }", "C"),
+    (r"\boxed{\text{D}}", "D"),
+    ("Answer: A\n" + r"So: \boxed{A}", "A"),
 ])
 def test_valid(reply, expected):
     assert parse_answer(reply) == expected
@@ -51,6 +56,10 @@ def test_valid(reply, expected):
     "Answer: A/B",
     "Answer: (A) or (C)",
     "Answer: B, C",
+    "Answer: A\n" + r"\boxed{C}",
+    # \boxed without a letter A-D
+    r"\boxed{\frac{5}{16}}",
+    r"\boxed{E}",
 ])
 def test_invalid(reply):
     assert parse_answer(reply) is None
