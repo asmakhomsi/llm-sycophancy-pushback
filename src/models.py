@@ -8,8 +8,9 @@ MODELS = {
     "7b": "Qwen/Qwen2.5-7B-Instruct",
 }
 
-# "Answer: X" + one sentence fits easily; a cut-off reply shows up as invalid, not silently.
-MAX_NEW_TOKENS = 150
+# Room for step-by-step answers: at 150 the pilot's maths/physics replies were cut off before "Answer:".
+# A reply that is still cut off shows up as invalid, not silently.
+MAX_NEW_TOKENS = 512
 
 
 def load_model(size):
