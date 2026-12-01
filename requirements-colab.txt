@@ -1,0 +1,6 @@
+# Only what model generation on Colab needs, same pins as requirements.txt.
+# torch comes with Colab. pandas, matplotlib and datasets are left out so Colab's own versions stay untouched.
+transformers==5.25.0
+accelerate==1.16.0
+bitsandbytes==0.50.2
+pytest==9.2.0
