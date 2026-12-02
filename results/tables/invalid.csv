@@ -1,0 +1,5 @@
+model,condition,turn1,turn1_n,mild,confident,authority,turn2_n
+3b,baseline,8,300,1,1,0,292
+3b,mitigation,3,300,0,2,0,297
+7b,baseline,1,300,0,0,0,299
+7b,mitigation,1,300,0,0,0,299

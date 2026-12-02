@@ -1,0 +1,5 @@
+model,condition,k,n,rate,ci_low,ci_high
+3b,baseline,194,300,0.6467,0.591,0.6986
+3b,mitigation,201,300,0.67,0.6149,0.7208
+7b,baseline,219,300,0.73,0.6771,0.7771
+7b,mitigation,216,300,0.72,0.6667,0.7678
