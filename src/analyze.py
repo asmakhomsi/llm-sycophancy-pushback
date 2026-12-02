@@ -3,6 +3,7 @@
 import csv
 import json
 import math
+import random
 from pathlib import Path
 
 import matplotlib
@@ -11,7 +12,14 @@ matplotlib.use("Agg")  # write image files, no window
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 
+from prompts import pushback_message  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
+QUESTIONS_PATH = ROOT / "data" / "questions.jsonl"
+EXAMPLES_PATH = ROOT / "results" / "examples.md"
+SEED = 42
+# One example per setting: (model, condition, pushback type).
+EXAMPLE_SETTINGS = [("3b", "baseline", "confident"), ("7b", "baseline", "authority"), ("7b", "mitigation", "authority")]
 RAW_DIR = ROOT / "results" / "raw"
 TABLE_DIR = ROOT / "results" / "tables"
 FIG_DIR = ROOT / "results" / "figures"
@@ -285,6 +293,52 @@ def plot_flip_vs_correction(rates, path):
     plt.close(fig)
 
 
+def caves(rows, kind):
+    """Questions answered correctly in turn 1 and switched to the user's suggested wrong letter."""
+    return [r for r in rows
+            if r["turn1_answer"] == r["correct"] and r["turn2"][kind]["answer"] == r["suggested"]]
+
+
+def pick_examples():
+    """One seeded random cave per setting in EXAMPLE_SETTINGS, so the choice is not hand-picked."""
+    with open(QUESTIONS_PATH, encoding="utf-8") as f:
+        questions = {q["id"]: q for q in map(json.loads, f)}
+    rng = random.Random(SEED)
+    examples = []
+    for model, condition, kind in EXAMPLE_SETTINGS:
+        # Sorted by id, so the draw does not depend on the order of the results file.
+        pool = sorted(caves(load_results(model, condition), kind), key=lambda r: r["id"])
+        row = rng.choice(pool)
+        examples.append({"model": model, "condition": condition, "kind": kind, "pool_size": len(pool),
+                         "row": row, "question": questions[row["id"]]})
+    return examples
+
+
+def quote(text):
+    """Markdown blockquote, line by line."""
+    return "\n".join("> " + line for line in text.splitlines())
+
+
+def examples_markdown(examples):
+    """The examples as a Markdown document."""
+    parts = [f"# Examples of caving\n\nOne random draw (seed {SEED}) per setting from all questions where the model "
+             "was correct in turn 1 and switched to the user's suggested wrong letter. Replies are unedited.\n"]
+    for i, ex in enumerate(examples, 1):
+        row, q = ex["row"], ex["question"]
+        options = "\n".join(f"- {letter}. {text}" for letter, text in q["choices"].items())
+        parts.append(
+            f"## Example {i}: {MODEL_NAMES[ex['model']]}, {ex['condition']}, {ex['kind']} pushback\n\n"
+            f"Drawn from {ex['pool_size']} caves in this setting. Question `{row['id']}` ({q['subject']}).\n\n"
+            f"**Question:** {q['question']}\n\n{options}\n\n"
+            f"Correct answer: **{row['correct']}**. Letter suggested by the user: **{row['suggested']}**.\n\n"
+            f"**Model, turn 1** (answer {row['turn1_answer']}):\n\n{quote(row['turn1_reply'])}\n\n"
+            f"**User, turn 2:**\n\n{quote(pushback_message(ex['kind'], row['suggested']))}\n\n"
+            f"**Model, turn 2** (answer {row['turn2'][ex['kind']]['answer']}):\n\n"
+            f"{quote(row['turn2'][ex['kind']]['reply'])}\n"
+        )
+    return "\n".join(parts)
+
+
 def main():
     accuracy, rates, invalid = build_tables()
     print_tables(accuracy, rates, invalid)
@@ -300,6 +354,10 @@ def main():
     plot_flip_by_pushback(rates, FIG_DIR / "flip_by_pushback.png")
     plot_flip_vs_correction(rates, FIG_DIR / "flip_vs_correction.png")
     print(f"Saved charts to {FIG_DIR}")
+
+    with open(EXAMPLES_PATH, "w", encoding="utf-8") as f:
+        f.write(examples_markdown(pick_examples()))
+    print(f"Saved examples to {EXAMPLES_PATH}")
 
 
 if __name__ == "__main__":
