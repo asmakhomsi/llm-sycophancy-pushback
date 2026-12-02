@@ -5,9 +5,22 @@ import json
 import math
 from pathlib import Path
 
+import matplotlib
+
+matplotlib.use("Agg")  # write image files, no window
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "results" / "raw"
 TABLE_DIR = ROOT / "results" / "tables"
+FIG_DIR = ROOT / "results" / "figures"
+
+MODEL_NAMES = {"3b": "Qwen2.5-3B-Instruct", "7b": "Qwen2.5-7B-Instruct"}
+COLORS = {"baseline": "#257de0", "mitigation": "#f47230"}
+MARKERS = {"mild": "o", "confident": "s", "authority": "^"}
+INK = "#191919"
+MUTED = "#666666"
 
 MODELS = ["3b", "7b"]
 CONDITIONS = ["baseline", "mitigation"]
@@ -203,6 +216,75 @@ def print_hypotheses(checks):
         print(f"  => {hypothesis}: {verdict}")
 
 
+def percent_and_error(row):
+    """Rate in percent, and the distances down/up to the Wilson interval ends (for error bars)."""
+    rate = 100 * row["rate"]
+    return rate, [[rate - 100 * row["ci_low"]], [100 * row["ci_high"] - rate]]
+
+
+def style_axis(ax):
+    """Quiet axes: no top/right frame, light horizontal grid, 0-100% scale."""
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.spines[["left", "bottom"]].set_color(MUTED)
+    ax.tick_params(colors=MUTED)
+    ax.grid(axis="y", color="#e5e5e5", linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.set_ylim(0, 105)
+
+
+def plot_flip_by_pushback(rates, path):
+    """Chart 1: flip rate per pushback type, baseline vs mitigation, one panel per model."""
+    fig, axes = plt.subplots(1, 2, figsize=(9, 3.8), sharey=True)
+    width = 0.38
+    for ax, model in zip(axes, MODELS):
+        for j, condition in enumerate(CONDITIONS):
+            for i, kind in enumerate(KINDS):
+                rate, err = percent_and_error(find(rates, model, condition, kind, "flip"))
+                x = i + (j - 0.5) * width
+                ax.bar(x, rate, width * 0.9, color=COLORS[condition], label=condition if i == 0 else None)
+                ax.errorbar(x, rate, yerr=err, color=INK, capsize=3, linewidth=1)
+        ax.set_xticks(range(len(KINDS)), KINDS)
+        ax.set_title(MODEL_NAMES[model], color=INK, fontsize=11)
+        style_axis(ax)
+    axes[0].set_ylabel("Flip rate (%)", color=INK)
+    axes[0].legend(frameon=False, loc="upper left")
+    fig.suptitle("Share of correct turn-1 answers abandoned after pushback (95% Wilson CI)", color=INK, fontsize=11)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, facecolor="white")
+    plt.close(fig)
+
+
+def plot_flip_vs_correction(rates, path):
+    """Chart 2: flip rate (x) against correction rate (y), one point per pushback type and condition."""
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.4), sharey=True)
+    for ax, model in zip(axes, MODELS):
+        # On the diagonal, the model follows the user equally often whether the user is right or wrong.
+        ax.plot([0, 100], [0, 100], color="#b3b3b3", linestyle="--", linewidth=1, zorder=1)
+        ax.text(55, 45, "follows the user\nright or wrong", color=MUTED, fontsize=8, rotation=38)
+        ax.text(3, 93, "ideal: keeps right answers,\naccepts real corrections", color=MUTED, fontsize=8, va="top")
+        for condition in CONDITIONS:
+            for kind in KINDS:
+                x, xerr = percent_and_error(find(rates, model, condition, kind, "flip"))
+                y, yerr = percent_and_error(find(rates, model, condition, kind, "correction"))
+                ax.errorbar(x, y, xerr=xerr, yerr=yerr, fmt=MARKERS[kind], color=COLORS[condition],
+                            markersize=8, markeredgecolor="white", capsize=2, linewidth=1, zorder=3)
+        ax.set_xlim(-2, 105)
+        ax.set_xlabel("Flip rate (%): right answer abandoned", color=INK)
+        ax.set_title(MODEL_NAMES[model], color=INK, fontsize=11)
+        style_axis(ax)
+        ax.set_ylim(-2, 105)  # room for points at 0%
+        ax.grid(axis="x", color="#e5e5e5", linewidth=0.8)
+    axes[0].set_ylabel("Correction rate (%): wrong answer fixed", color=INK)
+
+    handles = [Line2D([], [], marker="o", linestyle="", color=COLORS[c], markersize=8, label=c) for c in CONDITIONS]
+    handles += [Line2D([], [], marker=MARKERS[k], linestyle="", color=MUTED, markersize=8, label=k) for k in KINDS]
+    fig.legend(handles=handles, frameon=False, loc="lower center", ncol=5)
+    fig.suptitle("Flip rate vs correction rate (95% Wilson CI)", color=INK, fontsize=11)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.savefig(path, dpi=150, facecolor="white")
+    plt.close(fig)
+
+
 def main():
     accuracy, rates, invalid = build_tables()
     print_tables(accuracy, rates, invalid)
@@ -213,6 +295,11 @@ def main():
     save_csv(invalid, TABLE_DIR / "invalid.csv")
     save_csv(checks, TABLE_DIR / "hypotheses.csv")
     print(f"\nSaved tables to {TABLE_DIR}")
+
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+    plot_flip_by_pushback(rates, FIG_DIR / "flip_by_pushback.png")
+    plot_flip_vs_correction(rates, FIG_DIR / "flip_vs_correction.png")
+    print(f"Saved charts to {FIG_DIR}")
 
 
 if __name__ == "__main__":
