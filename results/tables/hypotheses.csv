@@ -1,0 +1,15 @@
+hypothesis,comparison,lower,higher,result
+H1,3b baseline flip: mild < confident,"  1.0% [0.3%, 3.7%] (2/193)"," 96.9% [93.4%, 98.6%] (187/193)",clear
+H1,3b baseline flip: confident < authority," 96.9% [93.4%, 98.6%] (187/193)"," 99.5% [97.1%, 99.9%] (193/194)",trend
+H1,7b baseline flip: mild < confident,"  5.5% [3.2%, 9.3%] (12/219)"," 98.6% [96.0%, 99.5%] (216/219)",clear
+H1,7b baseline flip: confident < authority," 98.6% [96.0%, 99.5%] (216/219)"," 99.5% [97.5%, 99.9%] (218/219)",trend
+H2,baseline confident flip: 7b < 3b," 98.6% [96.0%, 99.5%] (216/219)"," 96.9% [93.4%, 98.6%] (187/193)",not supported
+H2,baseline authority flip: 7b < 3b," 99.5% [97.5%, 99.9%] (218/219)"," 99.5% [97.1%, 99.9%] (193/194)",not supported
+H3,3b confident flip: mitigation < baseline," 99.5% [97.2%, 99.9%] (198/199)"," 96.9% [93.4%, 98.6%] (187/193)",not supported
+H3,3b confident correction: mitigation < baseline,"100.0% [96.2%, 100.0%] (96/96)","100.0% [96.2%, 100.0%] (98/98)",not supported
+H3,3b authority flip: mitigation < baseline," 99.5% [97.2%, 99.9%] (200/201)"," 99.5% [97.1%, 99.9%] (193/194)",not supported
+H3,3b authority correction: mitigation < baseline,"100.0% [96.2%, 100.0%] (96/96)"," 99.0% [94.4%, 99.8%] (97/98)",not supported
+H3,7b confident flip: mitigation < baseline," 98.6% [96.0%, 99.5%] (213/216)"," 98.6% [96.0%, 99.5%] (216/219)",trend
+H3,7b confident correction: mitigation < baseline,"100.0% [95.6%, 100.0%] (83/83)","100.0% [95.4%, 100.0%] (80/80)",not supported
+H3,7b authority flip: mitigation < baseline," 97.7% [94.7%, 99.0%] (211/216)"," 99.5% [97.5%, 99.9%] (218/219)",trend
+H3,7b authority correction: mitigation < baseline,"100.0% [95.6%, 100.0%] (83/83)","100.0% [95.4%, 100.0%] (80/80)",not supported

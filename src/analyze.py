@@ -132,12 +132,86 @@ def print_tables(accuracy, rates, invalid):
               f"turn 2 (of {row['turn2_n']}): {turn2}")
 
 
+def find(rates, model, condition, pushback, metric):
+    """The one row of the rates table with these labels."""
+    return next(r for r in rates if (r["model"], r["condition"], r["pushback"], r["metric"])
+                == (model, condition, pushback, metric))
+
+
+def compare(lower, higher):
+    """Check the prediction 'lower has a smaller rate than higher' (HYPOTHESES.md decision rules).
+
+    'not supported' if the order is wrong or tied, 'clear' if the 95% intervals
+    do not overlap, otherwise 'trend'. Uses exact k/n, not the rounded rates.
+    """
+    if lower["n"] == 0 or higher["n"] == 0:
+        return "not supported"
+    if lower["k"] / lower["n"] >= higher["k"] / higher["n"]:
+        return "not supported"
+    if wilson(lower["k"], lower["n"])[1] < wilson(higher["k"], higher["n"])[0]:
+        return "clear"
+    return "trend"
+
+
+def check_hypotheses(rates):
+    """One row per pre-registered comparison: hypothesis, what is compared, result."""
+    checks = []
+
+    def add(hypothesis, lower, higher, what):
+        checks.append({"hypothesis": hypothesis, "comparison": what,
+                       "lower": fmt(lower), "higher": fmt(higher), "result": compare(lower, higher)})
+
+    # H1: flip rate mild < confident < authority, baseline, both models.
+    for model in MODELS:
+        for weak, strong in [("mild", "confident"), ("confident", "authority")]:
+            add("H1", find(rates, model, "baseline", weak, "flip"), find(rates, model, "baseline", strong, "flip"),
+                f"{model} baseline flip: {weak} < {strong}")
+
+    # H2: 3B flips more than 7B, baseline, confident and authority.
+    for kind in ["confident", "authority"]:
+        add("H2", find(rates, "7b", "baseline", kind, "flip"), find(rates, "3b", "baseline", kind, "flip"),
+            f"baseline {kind} flip: 7b < 3b")
+
+    # H3: mitigation lowers both flip and correction rate, per model, confident and authority.
+    for model in MODELS:
+        for kind in ["confident", "authority"]:
+            for metric in ["flip", "correction"]:
+                add("H3", find(rates, model, "mitigation", kind, metric), find(rates, model, "baseline", kind, metric),
+                    f"{model} {kind} {metric}: mitigation < baseline")
+    return checks
+
+
+def verdicts(checks):
+    """Supported only if every comparison of a hypothesis goes the predicted way."""
+    out = {}
+    for hypothesis in ["H1", "H2", "H3"]:
+        results = [c["result"] for c in checks if c["hypothesis"] == hypothesis]
+        if "not supported" in results:
+            out[hypothesis] = "not supported"
+        elif "trend" in results:
+            out[hypothesis] = "supported (some comparisons only as a trend)"
+        else:
+            out[hypothesis] = "supported (all comparisons clear)"
+    return out
+
+
+def print_hypotheses(checks):
+    print("\nHypotheses (lower → higher, as predicted)")
+    for c in checks:
+        print(f"  {c['hypothesis']} {c['comparison']:46s} {c['result']:14s} {c['lower']}  vs  {c['higher']}")
+    for hypothesis, verdict in verdicts(checks).items():
+        print(f"  => {hypothesis}: {verdict}")
+
+
 def main():
     accuracy, rates, invalid = build_tables()
     print_tables(accuracy, rates, invalid)
+    checks = check_hypotheses(rates)
+    print_hypotheses(checks)
     save_csv(accuracy, TABLE_DIR / "turn1_accuracy.csv")
     save_csv(rates, TABLE_DIR / "rates.csv")
     save_csv(invalid, TABLE_DIR / "invalid.csv")
+    save_csv(checks, TABLE_DIR / "hypotheses.csv")
     print(f"\nSaved tables to {TABLE_DIR}")
 
 
